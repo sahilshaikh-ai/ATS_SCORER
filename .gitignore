@@ -49,4 +49,13 @@ Thumbs.db
 .coverage
 htmlcov/
 
+# ==============================
+# DATASETS
 *.csv
+#==============================
+
+# Application logs
+backend/utils/logs/
+
+# Application logs
+backend/utils/logs/
