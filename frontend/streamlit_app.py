@@ -29,17 +29,37 @@ for key, default in [
 
 # If we just came back from Google OAuth, Supabase appends `?code=<authcode>`
 # to the redirect URL. Exchange it for a session before rendering anything.
-if (
-    not st.session_state.access_token
-    and "code" in st.query_params
-):
+# Handle Google OAuth callback
+if not st.session_state.access_token and "code" in st.query_params:
     from frontend.services import supabase_client
+
+    auth_code = st.query_params.get("code")
+
     try:
-        result = supabase_client.exchange_code_for_session(st.query_params["code"])
+        result = supabase_client.exchange_code_for_session(auth_code)
 
-    except Exception :
-        st.session_state.auth_error = ('⚠️ Unable to complete Google sign-in. Please try again..')
+        if "error" in result:
+            st.session_state.auth_error = (
+                f"Google sign-in failed: {result['error']}"
+            )
+        else:
+            st.session_state.access_token = result["access_token"]
+            st.session_state.refresh_token = result["refresh_token"]
+            st.session_state.user_id = result["user_id"]
+            st.session_state.user_email = result["email"]
 
+    except Exception as exc:
+        st.session_state.auth_error = (
+            "⚠️ Unable to complete Google sign-in. "
+            "Please try again."
+        )
+
+    finally:
+        # Prevent reusing the same one-time authorization code.
+        st.query_params.clear()
+
+    if st.session_state.access_token:
+        st.rerun()
     #Always clear the ?code= param so a refresh doesn't try to re-exchange.
     st.query_params.clear()
     if "error" in result:
